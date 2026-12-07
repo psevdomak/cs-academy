@@ -326,3 +326,21 @@ input[type="checkbox"] {accent-color:var(--brand);width:17px;height:17px;flex:no
 @media (min-width:601px) {
   .hero-art {mask-image:linear-gradient(90deg,transparent 1%,#000 29%,#000 84%,transparent 100%)}
 }
+
+.deep-dive {margin-top:14px}
+.detail-block {border-top:1px solid var(--line);margin-top:15px;padding-top:12px}
+.detail-block h3 {margin-top:0}
+.detail-block p {max-width:76ch}
+.detail-block .callout {margin-bottom:0}
+.content-card .video-heading {margin:18px 0 9px}
+.video-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:13px}
+.video-card {min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:7px;border:1px solid var(--line);border-radius:11px;background:var(--subtle);padding:13px}
+.video-meta {display:flex;align-items:center;gap:8px;min-width:0}
+.video-meta .emblem {width:33px;height:33px;border-radius:8px}
+.video-channel {font-size:11px;color:var(--muted);font-weight:800}
+.video-card h4 {font-size:15px;line-height:1.35}
+.video-card p {font-size:13px;margin:0}
+.video-card .video-question {border-left:2px solid var(--brand);padding-left:8px;margin:2px 0 6px}
+.video-question strong {display:block;color:var(--ink);font-size:11px}
+.video-link {margin-top:auto;width:100%;justify-content:space-between}
+.video-filter label {width:min(100%,340px)}

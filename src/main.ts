@@ -4,6 +4,8 @@ import {advanced, advancedQuestion, project, roadmap, type AdvancedModule} from 
 import {createEntry, newProgress, normalize, safeUrl, skill, statuses, type Entry} from './progress.ts'
 import {simulations} from './sims.ts'
 import {icon} from './icons.ts'
+import {deepDives, type Detail} from './deep-dive.ts'
+import {lessonVideos, videosFor, videoUrl, type Video} from './videos.ts'
 
 const key='cs-academy-v1'
 const root=document.querySelector<HTMLDivElement>('#app')!
@@ -227,7 +229,9 @@ function lessonView(track:'core'|'advanced',id:string){
       ${sections.map(({title,text})=>`<h3>${title}</h3><p>${esc(!detailMode?(text.split(/(?<=[.!?]) /).slice(0,day?2:1).join(' ')):text)}</p>`).join('')}
       ${day?`<div class="callout"><strong>Аналогия</strong><p>${day.analogy}</p></div><h3>В разработке</h3><p>${day.example}</p><h3>Типичная ошибка</h3><p>${day.mistake}</p>`:`<h3>Инженерный вопрос</h3><p>${module!.tradeoff}</p>`}
       <button class="button ${record.theory?'secondary':'primary'}" data-toggle-entry="theory">${icon('check',16)}${record.theory?'Теория отмечена':'Отметить теорию'}</button>
-    </article>`
+    </article>${detailMode?detailView(deepDives[id]):''}`
+  } else if(panel==='videos'){
+    body=videoSection(id)
   } else if(panel==='simulation'){
     body=simulationView(item.sims)
   } else if(panel==='practice'){
@@ -246,7 +250,7 @@ function lessonView(track:'core'|'advanced',id:string){
   ${head(day?'ДЕНЬ 0'+(core.indexOf(day)+1)+' · '+minutes(day.minutes):'МОДУЛЬ '+module!.letter+' · '+module!.priority,item.title,item.description,
     `<button class="button secondary" data-toggle-entry="bookmark" aria-pressed="${record.bookmark}">${icon('bookmark',17)}${record.bookmark?'В закладках':'В закладки'}</button>`)}
   <div class="lesson-layout">
-    <div><div class="lesson-toolbar" role="group" aria-label="Разделы урока">${choose('Теория','theory',panel==='theory')}${item.sims.length?choose('Симуляции','simulation',panel==='simulation'):''}${choose('Практика','practice',panel==='practice')}${choose('Самопроверка','quiz',panel==='quiz')}${choose('Источники','sources',panel==='sources')}</div>
+    <div><div class="lesson-toolbar" role="group" aria-label="Разделы урока">${choose('Теория','theory',panel==='theory')}${choose('Видео','videos',panel==='videos')}${item.sims.length?choose('Симуляции','simulation',panel==='simulation'):''}${choose('Практика','practice',panel==='practice')}${choose('Самопроверка','quiz',panel==='quiz')}${choose('Источники','sources',panel==='sources')}</div>
     ${body}</div>
     <aside class="lesson-aside">
       <article class="aside-card"><div class="aside-card-head">${icon('target',18)}<h3>Компетенция</h3></div>${badge(level(track,id))}<div class="chip-list">${(day?.tags??module!.concepts).map(tag=>'<span class="tag">'+esc(tag)+'</span>').join('')}</div>
@@ -255,6 +259,29 @@ function lessonView(track:'core'|'advanced',id:string){
       <article class="aside-card"><button class="notes-toggle" data-action="notes" aria-expanded="${showNotes}"><span>${icon('cards',17)} Мои заметки</span>${icon(showNotes?'close':'plus',17)}</button>${showNotes?`<label class="sr-only" for="notes">Заметки к уроку</label><textarea id="notes" data-notes maxlength="10000" rows="6" placeholder="Наблюдения, вопросы, результаты…">${esc(record.notes)}</textarea><small>Сохраняются автоматически</small>`:''}</article>
     </aside>
   </div>`
+}
+function detailView(details: Detail[]){
+  return `<section class="content-card prose deep-dive" aria-label="Разбор механизма"><h2>Разбор механизма</h2>
+    ${details.map(section=>`<section class="detail-block"><h3>${esc(section.title)}</h3>
+      ${section.paragraphs.map(paragraph=>`<p>${esc(paragraph)}</p>`).join('')}
+      ${section.code?`<pre><code>${esc(section.code)}</code></pre>`:''}
+      ${section.observation?`<div class="callout"><strong>Проверь себя</strong><p>${esc(section.observation)}</p></div>`:''}
+    </section>`).join('')}</section>`
+}
+function videoCard(video:Video){
+  return `<article class="video-card">
+    <div class="video-meta">${emblem('play','violet',18)}<span class="video-channel">${esc(video.author)}</span></div>
+    <h4>${esc(video.title)}</h4><p>${esc(video.note)}</p>
+    <p class="video-question"><strong>После просмотра</strong> ${esc(video.question)}</p>
+    <a class="button secondary video-link" href="${videoUrl(video)}" target="_blank" rel="noopener noreferrer"
+      aria-label="Смотреть на YouTube: ${esc(video.title)}">Смотреть на YouTube ${icon('external',15)}</a>
+  </article>`
+}
+function videoSection(id:string){
+  return `<section class="content-card"><h2>Видео к теме</h2><div class="video-grid">
+    ${(['ru','en'] as const).map(lang=>`<section><h3 class="video-heading">${lang==='ru'?'На русском':'На английском'}</h3>
+      <div class="content-stack">${videosFor(id).filter(video=>video.lang===lang).map(videoCard).join('')}</div></section>`).join('')}
+    </div></section>`
 }
 function practiceView(practice:Practice,done:boolean){
   return `<article class="content-card prose"><p class="eyebrow">УРОВЕНЬ 2 · ПРИМЕНЕНИЕ</p><h2>${esc(practice.title)}</h2><p>${esc(practice.instructions)}</p>
@@ -353,14 +380,16 @@ function interviewPage(){
   const average=scored.length?(scored.reduce((sum,n)=>sum+n,0)/scored.length).toLocaleString('ru',{maximumFractionDigits:1}):'—'
   const state=data.interview[day.id]??{response:'',score:null}
   return head('ДЕНЬ 07 · 2 Ч','Итоговое интервью','Шесть инженерных кейсов. Оцени ответы самостоятельно по критериям.')
-  +`<div class="lesson-layout"><div class="content-stack"><article class="content-card prose"><p class="eyebrow">КЕЙС ${interviewIndex+1} ИЗ 6 · ${day.label}</p><h2>${esc(section.prompt)}</h2><label>Мой ответ<textarea data-interview-answer maxlength="10000" rows="6" placeholder="Что произошло, как проверю гипотезу, какие есть компромиссы…">${esc(state.response)}</textarea></label>
+  +`<div class="lesson-toolbar" role="group" aria-label="Разделы интервью">${choose('Кейсы','theory',panel==='theory')}${choose('Как отвечать','guide',panel==='guide')}${choose('Видео','videos',panel==='videos')}</div>`
+  +(panel==='videos'?videoSection('interview'):panel==='guide'?detailView(deepDives.interview):
+  `<div class="lesson-layout"><div class="content-stack"><article class="content-card prose"><p class="eyebrow">КЕЙС ${interviewIndex+1} ИЗ 6 · ${day.label}</p><h2>${esc(section.prompt)}</h2><label>Мой ответ<textarea data-interview-answer maxlength="10000" rows="6" placeholder="Что произошло, как проверю гипотезу, какие есть компромиссы…">${esc(state.response)}</textarea></label>
   <button class="button secondary" type="button" data-action="reveal" aria-expanded="${openRevealed}">${openRevealed?'Скрыть критерии':'Показать критерии'}</button>
   ${openRevealed?`<div class="callout"><strong>Опорные пункты ответа</strong><p>${section.evidence}</p></div><p>0–3: назвал отдельные термины. 4–6: объяснил механизм. 7–9: добавил диагностику и компромисс. 10: уверенно применил механизм и объяснил границы решения.</p>`:''}
   <label class="rating-label">Самооценка<select data-interview-score><option value="">Не оценено</option>${Array.from({length:11},(_,n)=>`<option value="${n}" ${state.score===n?'selected':''}>${n} / 10</option>`).join('')}</select></label></article>
   <div class="button-row"><button class="button secondary" data-action="interview-back" ${interviewIndex===0?'disabled':''}>${icon('back',17)} Назад</button>
   ${interviewIndex<5?'<button class="button primary" data-action="interview-next">Следующий кейс '+icon('arrow',17)+'</button>':action('К карте компетенций','#/skills','arrow')}</div></div>
   <aside class="aside-card"><div class="aside-card-head">${icon('chart',18)}<h3>Оценка интервью</h3></div><p><strong class="rating-total">${average}</strong> / 10 · ${scored.length} из 6 оценено</p><p>10/10 означает уверенное владение темами программы.</p>
-  ${core.map((item,i)=>`<button class="interview-section ${i===interviewIndex?'selected':''}" data-interview-index="${i}" aria-pressed="${i===interviewIndex}"><span>${item.label}</span><b>${results[i]??'—'}</b></button>`).join('')}</aside></div>`
+  ${core.map((item,i)=>`<button class="interview-section ${i===interviewIndex?'selected':''}" data-interview-index="${i}" aria-pressed="${i===interviewIndex}"><span>${item.label}</span><b>${results[i]??'—'}</b></button>`).join('')}</aside></div>`)
 }
 const languageTabs=()=>`<div class="language-tabs" role="group" aria-label="Язык ресурсов"><button data-lang="ru" class="${resourceLanguage==='ru'?'active':''}" aria-pressed="${resourceLanguage==='ru'}">RU</button><button data-lang="en" class="${resourceLanguage==='en'?'active':''}" aria-pressed="${resourceLanguage==='en'}">EN</button></div>`
 function resourceCard(resource:Resource){
@@ -371,16 +400,27 @@ function filterInput(name:keyof typeof filters,label:string,values:[string,strin
   return `<label>${label}<select data-filter="${name}"><option value="">Все</option>${values.map(([value,text])=>`<option value="${esc(value)}" ${filters[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`
 }
 function library(){
+  const heading=head('','Библиотека','Видео, лекции и первоисточники по темам курса.',languageTabs())
+    +`<div class="lesson-toolbar" role="group" aria-label="Разделы библиотеки">${choose('Материалы','theory',panel==='theory')}${choose('Видео','videos',panel==='videos')}</div>`
+  if(panel==='videos') return heading+videoLibrary()
   const groups=resourceLanguage==='ru'?core:advanced
   const options=(values:string[]):[string,string][]=>[...new Set(values)].map(value=>[value,value])
   const resources=groups.flatMap(group=>group.sources.map(resource=>({group,resource})))
   const filtered=resources.filter(({group,resource})=>(!filters.topic||group.id===filters.topic)
     &&(!filters.priority||resource.priority===filters.priority)&&(!filters.level||resource.level===filters.level)
     &&(!filters.format||resource.format===filters.format)&&(!filters.time|| (filters.time==='short'?resource.minutes<=120:resource.minutes>120)))
-  return head('','Библиотека','Русскоязычные материалы и англоязычные первоисточники по темам курса.',languageTabs())
-  +`<article class="content-card"><div class="filter-grid">${filterInput('topic','Тема',groups.map(group=>[group.id,group.title]))}${filterInput('priority','Приоритет',options(resources.map(item=>item.resource.priority)))}${filterInput('level','Сложность',options(resources.map(item=>item.resource.level)))}${filterInput('format','Формат',options(resources.map(item=>item.resource.format)))}${filterInput('time','Время',[['short','До 2 часов'],['long','Больше 2 часов']])}</div>
+  return heading+`<article class="content-card"><div class="filter-grid">${filterInput('topic','Тема',groups.map(group=>[group.id,group.title]))}${filterInput('priority','Приоритет',options(resources.map(item=>item.resource.priority)))}${filterInput('level','Сложность',options(resources.map(item=>item.resource.level)))}${filterInput('format','Формат',options(resources.map(item=>item.resource.format)))}${filterInput('time','Время',[['short','До 2 часов'],['long','Больше 2 часов']])}</div>
   <div class="content-heading resource-count"><strong>Найдено: ${filtered.length}</strong><button class="button subtle" data-action="filters-reset">Сбросить фильтры</button></div>
   ${filtered.length?filtered.map(({group,resource})=>`<div class="library-result"><a class="text-link" href="${resourceLanguage==='ru'?lessonLink(group.id):moduleLink(group.id)}">${group.title} ${icon('chevron',14)}</a>${resourceCard(resource)}</div>`).join(''):'<p>Нет материалов с такими фильтрами.</p>'}</article>`
+}
+function videoLibrary(){
+  const topics=[...core,{id:'interview',title:'Итоговое интервью'},...advanced]
+  const candidates=filters.topic?videosFor(filters.topic):Object.values(lessonVideos).flat()
+  const entries=new Map(candidates.filter(video=>video.lang===resourceLanguage).map(video=>[video.id,video]))
+  return `<section class="content-card"><div class="content-heading video-filter">
+    ${filterInput('topic','Тема',topics.map(topic=>[topic.id,topic.title]))}
+    <span>Видео: ${entries.size}</span></div>
+    <div class="video-grid">${[...entries.values()].map(videoCard).join('')}</div></section>`
 }
 function settingsPage(){
   return head('','Настройки','Управление темой и локальными данными обучения.')
@@ -433,7 +473,7 @@ function routeChanged(focus=true){
   if(hash()==='content') return
   const route=current()
   const query=hash().split('?')[1]
-  panel=query==='quiz'?'quiz':query==='project'?'project':query==='roadmap'?'roadmap':query==='errors'?'errors':'theory'
+  panel=query==='quiz'?'quiz':query==='project'?'project':query==='roadmap'?'roadmap':query==='errors'?'errors':query==='videos'?'videos':'theory'
   if(route==='bootcamp'||route.startsWith('learn/')){
     data.track='core';resourceLanguage='ru'
   }
@@ -487,8 +527,10 @@ root.addEventListener('click',event=>{
   } else if(d.panel){
     panel=d.panel;openRevealed=false
     if(panel==='sources') resourceLanguage=data.track==='core'?'ru':'en'
+    if(current()==='resources') filters={priority:'',format:'',level:'',time:'',topic:''}
   } else if(d.lang){
-    resourceLanguage=d.lang==='en'?'en':'ru';filters={priority:'',format:'',level:'',time:'',topic:''}
+    resourceLanguage=d.lang==='en'?'en':'ru'
+    if(panel!=='videos') filters={priority:'',format:'',level:'',time:'',topic:''}
   } else if(d.question!==undefined){
     setAnswer(d.scope??'',Number(d.question),Number(d.option))
   } else if(d.retry){

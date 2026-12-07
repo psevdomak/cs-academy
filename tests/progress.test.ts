@@ -4,6 +4,32 @@ import {advanced, project} from '../src/advanced.ts'
 import {core, diagnostic, interview} from '../src/core.ts'
 import {createEntry, newProgress, normalize, safeUrl, skill} from '../src/progress.ts'
 import {simulations} from '../src/sims.ts'
+import {deepDives} from '../src/deep-dive.ts'
+import {lessonVideos, videosFor, videoUrl} from '../src/videos.ts'
+
+const studyTopics = [...core.map(lesson => lesson.id), 'interview', ...advanced.map(module => module.id)]
+
+test('every study topic has contextual YouTube videos in both languages', () => {
+  assert.deepEqual(Object.keys(lessonVideos).sort(), [...studyTopics].sort())
+  for (const id of studyTopics) {
+    const videos = videosFor(id)
+    assert.deepEqual(new Set(videos.map(video => video.lang)), new Set(['ru','en']), id)
+    assert.equal(new Set(videos.map(video => video.id)).size, videos.length, id)
+    for (const video of videos) {
+      assert.match(videoUrl(video), /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/)
+      assert.ok(video.title && video.author && video.note && video.question, id)
+    }
+  }
+})
+
+test('detailed reading covers the same topics as the video catalog', () => {
+  assert.deepEqual(Object.keys(deepDives).sort(), [...studyTopics].sort())
+  for (const id of studyTopics) {
+    const sections = deepDives[id]
+    assert.ok(sections.length >= (id === 'interview' ? 1 : 2), id)
+    assert.ok(sections.every(section => section.title && section.paragraphs.every(Boolean) && section.paragraphs.length), id)
+  }
+})
 
 test('course content links to existing modules and demonstrations', () => {
   assert.equal(core.length + 1, 7)
